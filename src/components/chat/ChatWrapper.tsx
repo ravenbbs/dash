@@ -6,6 +6,9 @@ import { ChevronLeft, Crown, Loader2, XCircle } from "lucide-react";
 import Link from "next/link";
 import { buttonVariants } from "../ui/button";
 import { ChatContextProvider } from "./ChatContext";
+import { PLANS } from "@/config/stripe";
+
+const FREE_PAGES = PLANS.find((plan) => plan.slug === "free")!.pagesPerPdf;
 
 interface ChatWrapperProps {
   fileId: string;
@@ -58,10 +61,12 @@ const ChatWrapper = ({ fileId }: ChatWrapperProps) => {
         <div className="flex-1 flex justify-center items-center flex-col mb-28">
           <div className="flex flex-col items-center gap-2">
             <XCircle className="h-8 w-8 text-red-500" />
-            <h3 className="font-semibold text-xl">Muchas paginas en tu PDF</h3>
+            <h3 className="font-semibold text-xl">
+              No pudimos preparar tu PDF
+            </h3>
             <p className="text-zinc-500 text-sm">
-              Tu plan <span className="font-medium">gratuito</span> tiene un
-              limite de 5 paginas por PDF
+              Puede que tenga más páginas de las que permite tu plan. El plan
+              gratuito admite {FREE_PAGES} páginas por PDF.
             </p>
             <div className="gap-6 flex">
               <Link
