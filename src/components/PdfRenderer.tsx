@@ -21,6 +21,7 @@ import { z } from "zod";
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { cn } from "@/lib/utils";
+import { PDF_OPTIONS } from "@/config/pdf";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -29,7 +30,7 @@ import {
 } from "./ui/dropdown-menu";
 import PdfFullscreen from "./PdfFullscreen";
 
-pdfjs.GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjs.version}/pdf.worker.js`;
+pdfjs.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjs.version}/pdf.worker.js`;
 
 interface PdfRendererProps {
   url: string | undefined;
@@ -84,7 +85,7 @@ const PdfRenderer = ({ url }: PdfRendererProps) => {
               setValue("page", String(currPage - 1));
             }}
             variant={"ghost"}
-            aria-label="previous page"
+            aria-label="Página anterior"
           >
             <ChevronDown className="h-4 w-4" />
           </Button>
@@ -117,7 +118,7 @@ const PdfRenderer = ({ url }: PdfRendererProps) => {
               setValue("page", String(currPage + 1));
             }}
             variant={"ghost"}
-            aria-label="next page"
+            aria-label="Página siguiente"
           >
             <ChevronUp className="w-4 h-4" />
           </Button>
@@ -125,7 +126,7 @@ const PdfRenderer = ({ url }: PdfRendererProps) => {
         <div className="space-x-2">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button className="gap-1.5" aria-label="zoom" variant={"ghost"}>
+              <Button className="gap-1.5" aria-label="Zoom" variant={"ghost"}>
                 <Search className="h-4 w-4" />
                 {scale * 100}% <ChevronDown className="h-4 w-4 opacity-50" />
               </Button>
@@ -151,7 +152,7 @@ const PdfRenderer = ({ url }: PdfRendererProps) => {
               setRotation((prev) => prev + 90);
             }}
             variant={"ghost"}
-            aria-label="rotate 90 degrees"
+            aria-label="Girar 90 grados"
           >
             <RotateCw className="h-4 w-4" />
           </Button>
@@ -170,12 +171,13 @@ const PdfRenderer = ({ url }: PdfRendererProps) => {
               onLoadError={() => {
                 toast({
                   title: "Error al cargar PDF",
-                  description: "Por favor intenta mas tarde",
+                  description: "Por favor inténtalo más tarde",
                   variant: "destructive",
                 });
               }}
               onLoadSuccess={({ numPages }) => setNumPages(numPages)}
               file={url}
+              options={PDF_OPTIONS}
               className={"max-h-full"}
             >
               {isLoading && renderScale ? (

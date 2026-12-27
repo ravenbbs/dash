@@ -1,12 +1,14 @@
 import { db } from "@/db";
-import { openai } from "@/lib/openai";
+import { CHAT_MODEL, ai, createEmbeddings } from "@/lib/ai";
 import { pinecone } from "@/lib/pinecone";
 import { SendMessageValidator } from "@/lib/validators/SendMessageValidator";
 import { getKindeServerSession } from "@kinde-oss/kinde-auth-nextjs/server";
-import { OpenAIEmbeddings } from "@langchain/openai";
 import { PineconeStore } from "@langchain/pinecone";
 import { NextRequest } from "next/server";
 import { OpenAIStream, StreamingTextResponse } from "ai";
+
+// Segundos que Vercel deja para responder
+export const maxDuration = 60;
 
 export const POST = async (req: NextRequest) => {
   const body = await req.json();
@@ -17,7 +19,10 @@ export const POST = async (req: NextRequest) => {
   const userId = user?.id;
   if (!userId) return new Response("Unauthorized", { status: 401 });
 
-  const { fileId, message } = SendMessageValidator.parse(body);
+  const parsed = SendMessageValidator.safeParse(body);
+  if (!parsed.success) return new Response("Bad request", { status: 400 });
+
+  const { fileId, message } = parsed.data;
 
   const file = await db.file.findFirst({
     where: {
@@ -27,6 +32,20 @@ export const POST = async (req: NextRequest) => {
   });
 
   if (!file) return new Response("Not found", { status: 404 });
+
+  // Los 6 mensajes más recientes, del más antiguo al más nuevo.
+  // Se leen antes de guardar la pregunta para no enviarla dos veces.
+  const prevMessages = (
+    await db.message.findMany({
+      where: {
+        fileId,
+      },
+      orderBy: {
+        createdAt: "desc",
+      },
+      take: 6,
+    })
+  ).reverse();
 
   await db.message.create({
     data: {
@@ -39,37 +58,23 @@ export const POST = async (req: NextRequest) => {
 
   // vectorize message
 
-  const embeddings = new OpenAIEmbeddings({
-    openAIApiKey: process.env.OPENAI_API_KEY,
-  });
-
   const pineconeIndex = pinecone.index("dash");
 
-  const vectorStore = await PineconeStore.fromExistingIndex(embeddings, {
+  const vectorStore = await PineconeStore.fromExistingIndex(createEmbeddings(), {
     pineconeIndex,
     namespace: file.id,
   });
 
   const results = await vectorStore.similaritySearch(message, 4);
 
-  const prevMessages = await db.message.findMany({
-    where: {
-      fileId,
-    },
-    orderBy: {
-      createdAt: "asc",
-    },
-    take: 6,
-  });
 
   const formattedPrevMessages = prevMessages.map((msg) => ({
     role: msg.isUserMessage ? ("user" as const) : ("assistant" as const),
     content: msg.text,
   }));
 
-  const response = await openai.chat.completions.create({
-    model: "gpt-3.5-turbo",
-    temperature: 0,
+  const response = await ai.chat.completions.create({
+    model: CHAT_MODEL,
     stream: true,
     messages: [
       {
@@ -84,10 +89,13 @@ export const POST = async (req: NextRequest) => {
   \n----------------\n
   
   PREVIOUS CONVERSATION:
-  ${formattedPrevMessages.map((message) => {
-    if (message.role === "user") return `User: ${message.content}\n`;
-    return `Assistant: ${message.content}\n`;
-  })}
+  ${formattedPrevMessages
+    .map((message) =>
+      message.role === "user"
+        ? `User: ${message.content}`
+        : `Assistant: ${message.content}`
+    )
+    .join("\n")}
   
   \n----------------\n
   

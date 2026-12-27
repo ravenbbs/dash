@@ -10,7 +10,7 @@ export default function Home() {
       <MaxWidthWrapper className="mb-12 mt-28 sm:mt-40 flex flex-col items-center justify-center text-center">
         <div className="mx-auto mb-4 flex max-w-fit items-center justify-center space-x-2 overflow-hidden rounded-full border border-gray-200 bg-white px-7 py-2 shadow-md backdrop-blur transition-all hover:border-gray-300 hover:bg-white/50">
           <p className="text-sm font-semibold text-gray-700">
-            Dash funcionando!!
+            Sube un PDF y pregúntale lo que quieras
           </p>
         </div>
 
@@ -32,9 +32,8 @@ export default function Home() {
             className: "mt-5",
           })}
           href="/auth-callback"
-          target="_blank"
         >
-          Empieza ya! <ArrowRight className="ml-2 h-5 w-5 " />
+          Empieza ya <ArrowRight className="ml-2 h-5 w-5 " />
         </Link>
       </MaxWidthWrapper>
 
@@ -60,10 +59,10 @@ export default function Home() {
                 <div className="-m-2 rounded-xl bg-gray-900/5 p-2 ring-1 ring-inset ring-gray-900/10 lg:-m-4 lg:rounded-2xl lg:p-4">
                   <Image
                     src={"/dashboard-preview.jpg"}
-                    alt="Previsualización de el producto"
+                    alt="Vista previa de Dash"
                     width={1364}
                     height={866}
-                    quality={100}
+                    quality={90}
                     className="rounded-md bg-white p-2 sm:p-8 md:p-20 shadow-2xl ring-1 ring-gray-900/10"
                   ></Image>
                 </div>
@@ -100,7 +99,7 @@ export default function Home() {
           </div>
         </div>
         {/* Steps */}
-        <ol className="my-8 space-y-4 pt-8 md:flex md:apace-x-12 md:space-y-0">
+        <ol className="my-8 space-y-4 pt-8 md:flex md:space-x-12 md:space-y-0">
           <li className="md:flex-1 mx-1">
             <div className="flex flex-col space-y-2 border-l-4 border-zinc-300 py-2 pl-4 md:border-l-0 md:border-t-2 md:pb-0 md:pl-0 md:pt-4">
               <span className="text-sm font-medium text-blue-600">Paso 1</span>
@@ -123,7 +122,7 @@ export default function Home() {
               <span className="text-sm font-medium text-blue-600">Paso 2</span>
               <span className="text-xl font-semibold">Sube tu archivo PDF</span>
               <span className="mt-2 text-zinc-700">
-                Procesaremos su archivo y lo prepararemos para que pueda chatear
+                Procesaremos tu archivo y lo prepararemos para que puedas chatear
                 con él.
               </span>
             </div>
@@ -135,8 +134,7 @@ export default function Home() {
                 Empieza a hacer preguntas
               </span>
               <span className="mt-2 text-zinc-700">
-                Es así de simple. Pruebe dash ahora - realmente le llevará menos
-                de un minuto.
+                Es así de simple. Te llevará menos de un minuto.
               </span>
             </div>
           </li>
@@ -146,10 +144,10 @@ export default function Home() {
             <div className="-m-2 rounded-xl bg-gray-900/5 p-2 ring-1 ring-inset ring-gray-900/10 lg:-m-4 lg:rounded-2xl lg:p-4">
               <Image
                 src={"/file-upload-preview.jpg"}
-                alt="Previsualización de el producto"
+                alt="Vista previa de Dash"
                 width={1464}
                 height={966}
-                quality={100}
+                quality={90}
                 className="rounded-xl overflow-hidden bg-white   shadow-2xl ring-1 ring-gray-900/10"
               ></Image>
             </div>
