@@ -1,6 +1,6 @@
 # Dash:  SaaS Chat con PDF
 
-Dash es una plataforma de chat SaaS que permite a los usuarios comunicarse de manera eficiente Con archivos PDF. Esta aplicación utiliza varias tecnologías modernas para brindar una experiencia de usuario fluida y segura.
+Dash es una plataforma de chat SaaS que permite a los usuarios hacer preguntas a sus archivos PDF. Esta aplicación utiliza varias tecnologías modernas para brindar una experiencia de usuario fluida y segura.
 
 ## Tecnologías Utilizadas
 
@@ -9,8 +9,8 @@ Dash es una plataforma de chat SaaS que permite a los usuarios comunicarse de ma
 - **Uploadthing**: Ofrece 2GB de espacio en la nube de forma gratuita para almacenamiento de archivos. Conoce más en [Uploadthing](https://uploadthing.com/).
 - **shadcn/ui**: Biblioteca de componentes de interfaz de usuario para mejorar la apariencia y la usabilidad. Visita [shadcn/ui](https://ui.shadcn.com/) para más información.
 - **Kinde**: Plataforma para autenticación segura y moderna. Descubre más en [Kinde](https://kinde.com/).
-- **PINECONE**: Herramienta para la gestión de índices de bases de datos, brindando optimización de consultas. Accede a [Pinecone Console](https://app.pinecone.io/organizations/-NrfatNLGr2XnDlwQQUr/projects/gcp-starter:webclz0/indexes/dash/browser) para detalles.
-- **OPEN AI API**: Proporciona acceso a la API de OpenAI para integración de IA. Consulta la documentación en [Open AI API](https://platform.openai.com/docs/overview).
+- **PINECONE**: Herramienta para la gestión de índices de bases de datos, brindando optimización de consultas. Accede a [Pinecone Console](https://www.pinecone.io/) para detalles.
+- **Gemini API**: Responde las preguntas y busca dentro del PDF. Tiene un plan gratuito; la clave se crea en [Google AI Studio](https://aistudio.google.com/api-keys) y va en la variable `GEMINI_API_KEY`.
 - **tRPC, NextJS, ReactJS, TypeScript, Tailwind**: Tecnologías de desarrollo utilizadas para la creación de la aplicación.
 
 ## URL del Proyecto
