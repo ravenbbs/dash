@@ -1,32 +1,55 @@
 import { db } from "@/db";
 import { getKindeServerSession } from "@kinde-oss/kinde-auth-nextjs/server";
 import { createUploadthing, type FileRouter } from "uploadthing/next";
-import { OpenAIEmbeddings } from "@langchain/openai";
+import { UploadThingError } from "uploadthing/server";
 import { PDFLoader } from "langchain/document_loaders/fs/pdf";
 import { PineconeStore } from "@langchain/pinecone";
+import { createEmbeddings } from "@/lib/ai";
 import { pinecone } from "@/lib/pinecone";
-
-import OpenAI from "openai";
 import { getUserSubscriptionPlan } from "@/lib/stripe";
 import { PLANS } from "@/config/stripe";
+
 const f = createUploadthing();
 
-const middleware = async () => {
+const getPlan = (isSubscribed: boolean) =>
+  PLANS.find((plan) => plan.slug === (isSubscribed ? "premium" : "free"))!;
+
+const authorize = async ({ premiumOnly }: { premiumOnly: boolean }) => {
   const { getUser } = getKindeServerSession();
   const user = await getUser();
 
-  if (!user || !user?.id) throw new Error("Unauthorized");
+  if (!user?.id) throw new UploadThingError("Inicia sesión para subir un PDF");
 
-  const subscriptionPlan = await getUserSubscriptionPlan();
+  const { isSubscribed } = await getUserSubscriptionPlan();
 
-  return { subscriptionPlan, userId: user.id };
+  if (premiumOnly && !isSubscribed) {
+    throw new UploadThingError("Este tamaño de archivo requiere el plan Premium");
+  }
+
+  const plan = getPlan(isSubscribed);
+
+  const startOfMonth = new Date();
+  startOfMonth.setUTCDate(1);
+  startOfMonth.setUTCHours(0, 0, 0, 0);
+
+  const uploadedThisMonth = await db.file.count({
+    where: { userId: user.id, createdAt: { gte: startOfMonth } },
+  });
+
+  if (uploadedThisMonth >= plan.quota) {
+    throw new UploadThingError(
+      `Tu plan permite ${plan.quota} PDF al mes y ya los has usado`
+    );
+  }
+
+  return { userId: user.id, pagesPerPdf: plan.pagesPerPdf };
 };
 
 const onUploadComplete = async ({
   metadata,
   file,
 }: {
-  metadata: Awaited<ReturnType<typeof middleware>>;
+  metadata: Awaited<ReturnType<typeof authorize>>;
   file: {
     key: string;
     name: string;
@@ -41,71 +64,39 @@ const onUploadComplete = async ({
 
   if (isFileExist) return;
 
+  const url = `https://utfs.io/f/${file.key}`;
+
   const createdFile = await db.file.create({
     data: {
       key: file.key,
       name: file.name,
       userId: metadata.userId,
-      url: `https://utfs.io/f/${file.key}`,
+      url,
       uploadStatus: "PROCESSING",
     },
   });
 
   try {
-    const response = await fetch(`https://utfs.io/f/${file.key}`);
-    const blob = await response.blob();
-    const loader = new PDFLoader(blob);
-    const pageLevelDocs = await loader.load();
-    const pagesAnt = pageLevelDocs.length;
-    const { subscriptionPlan } = metadata;
-    const { isSubscribed } = subscriptionPlan;
-
-    const premiumExceeded = PLANS.find(
-      (plan) => plan.name === "Premium"
-    )!.pagesPerPdf;
-    const freeExceeded = PLANS.find(
-      (plan) => plan.name === "Gratuito"
-    )!.pagesPerPdf;
-
-    // Check for page limit based on subscription plan
-    if (
-      // (isSubscribed && pagesAnt > premiumExceeded) ||
-      (!isSubscribed && pagesAnt > freeExceeded)
-    ) {
-      await db.file.update({
-        data: {
-          uploadStatus: "FAILED",
-        },
-        where: {
-          id: createdFile.id,
-        },
-      });
-      // Throw a clear error message with context
-      throw new Error(
-        "El PDF supera la cantidad de páginas permitidas para el plan."
-      );
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error(`No se pudo leer el PDF (${response.status})`);
     }
 
-    // Vectorize and index entire doc
-    //console.log("Creating Pinecone");
-    // Init OpenAI
-    const openai = new OpenAI({
-      apiKey: process.env.OPENAI_API_KEY,
-    });
+    const pages = await new PDFLoader(await response.blob()).load();
 
-    const pineconeIndex = pinecone.index("dash");
+    if (pages.length > metadata.pagesPerPdf) {
+      throw new Error("El PDF supera las páginas permitidas para el plan");
+    }
 
-    const embeddings = new OpenAIEmbeddings({
-      openAIApiKey: process.env.OPENAI_API_KEY,
-    });
+    await PineconeStore.fromDocuments(
+      pages,
+      createEmbeddings(),
+      {
+        pineconeIndex: pinecone.index("dash"),
+        namespace: createdFile.id,
+      }
+    );
 
-    await PineconeStore.fromDocuments(pageLevelDocs, embeddings, {
-      pineconeIndex,
-      namespace: createdFile.id,
-    });
-    // console.log(file.url)
-    // console.log(pageLevelDocs + '-----------Page level docs')
-    // console.log(pineconeIndex + 'Pinecone index ----------')
     await db.file.update({
       data: {
         uploadStatus: "SUCCESS",
@@ -114,9 +105,8 @@ const onUploadComplete = async ({
         id: createdFile.id,
       },
     });
-  } catch (err) {
-    console.dir(err, { depth: null });
-    console.log(`Error Type: ${typeof err}\n Error:${err}`);
+  } catch (error) {
+    console.error("No se pudo procesar el PDF", error);
     await db.file.update({
       data: {
         uploadStatus: "FAILED",
@@ -130,10 +120,10 @@ const onUploadComplete = async ({
 
 export const ourFileRouter = {
   freePlanUploader: f({ pdf: { maxFileSize: "4MB" } })
-    .middleware(middleware)
+    .middleware(() => authorize({ premiumOnly: false }))
     .onUploadComplete(onUploadComplete),
   premiumPlanUploader: f({ pdf: { maxFileSize: "16MB" } })
-    .middleware(middleware)
+    .middleware(() => authorize({ premiumOnly: true }))
     .onUploadComplete(onUploadComplete),
 } satisfies FileRouter;
 
