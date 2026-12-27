@@ -57,7 +57,10 @@ export const ChatContextProvider = ({ fileId, children }: Props) => {
       await utils.getFileMessages.cancel();
 
       // step 2
-      const previousMessages = utils.getFileMessages.getInfiniteData();
+      const previousData = utils.getFileMessages.getInfiniteData({
+        fileId,
+        limit: INFINITE_QUERY_LIMIT,
+      });
 
       // step 3
       utils.getFileMessages.setInfiniteData(
@@ -70,35 +73,33 @@ export const ChatContextProvider = ({ fileId, children }: Props) => {
             };
           }
 
-          let newPages = [...old.pages];
-
-          let latestPage = newPages[0]!;
-
-          latestPage.messages = [
-            {
-              createdAt: new Date().toISOString(),
-              id: crypto.randomUUID(),
-              text: message,
-              isUserMessage: true,
-            },
-            ...latestPage.messages,
-          ];
-
-          newPages[0] = latestPage;
+          const [latestPage, ...otherPages] = old.pages;
+          if (!latestPage) return old;
 
           return {
             ...old,
-            pages: newPages,
+            pages: [
+              {
+                ...latestPage,
+                messages: [
+                  {
+                    createdAt: new Date().toISOString(),
+                    id: crypto.randomUUID(),
+                    text: message,
+                    isUserMessage: true,
+                  },
+                  ...latestPage.messages,
+                ],
+              },
+              ...otherPages,
+            ],
           };
         }
       );
 
       setIsLoading(true);
 
-      return {
-        previousMessages:
-          previousMessages?.pages.flatMap((page) => page.messages) ?? [],
-      };
+      return { previousData };
     },
 
     onSuccess: async (stream) => {
@@ -122,7 +123,8 @@ export const ChatContextProvider = ({ fileId, children }: Props) => {
       while (!done) {
         const { value, done: doneReading } = await reader.read();
         done = doneReading;
-        const chunkValue = decoder.decode(value);
+        // "stream" evita que se rompan las tildes partidas entre dos trozos
+        const chunkValue = decoder.decode(value, { stream: !doneReading });
 
         accResponse += chunkValue;
 
@@ -179,10 +181,15 @@ export const ChatContextProvider = ({ fileId, children }: Props) => {
 
     onError: (_, __, context) => {
       setMessage(backupMessage.current);
-      utils.getFileMessages.setData(
-        { fileId },
-        { messages: context?.previousMessages ?? [] }
+      utils.getFileMessages.setInfiniteData(
+        { fileId, limit: INFINITE_QUERY_LIMIT },
+        context?.previousData
       );
+      toast({
+        title: "No se pudo enviar el mensaje",
+        description: "Lo dejamos escrito para que lo intentes de nuevo.",
+        variant: "destructive",
+      });
     },
     onSettled: async () => {
       setIsLoading(false);
@@ -195,7 +202,9 @@ export const ChatContextProvider = ({ fileId, children }: Props) => {
     setMessage(e.target.value);
   };
 
-  const addMessage = () => sendMessage({ message });
+  const addMessage = () => {
+    if (message.trim() && !isLoading) sendMessage({ message });
+  };
 
   return (
     <ChatContext.Provider
