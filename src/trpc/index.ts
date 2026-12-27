@@ -4,9 +4,10 @@ import { TRPCError } from "@trpc/server";
 import { db } from "@/db";
 import { z } from "zod";
 import { INFINITE_QUERY_LIMIT } from "@/config/infinite-query";
-//import { absoluteUrl } from "@/lib/utils";
 import { getUserSubscriptionPlan, stripe } from "@/lib/stripe";
 import { PLANS } from "@/config/stripe";
+import { pinecone } from "@/lib/pinecone";
+import { UTApi } from "uploadthing/server";
 
 export const appRouter = router({
   authCallback: publicProcedure.query(async () => {
@@ -41,6 +42,12 @@ export const appRouter = router({
     return await db.file.findMany({
       where: {
         userId,
+      },
+      orderBy: {
+        createdAt: "desc",
+      },
+      include: {
+        _count: { select: { messages: true } },
       },
     });
   }),
@@ -87,11 +94,23 @@ export const appRouter = router({
       });
 
       if (!file) throw new TRPCError({ code: "NOT_FOUND" });
-      await db.file.delete({
-        where: {
-          id: input.id,
-        },
-      });
+      await db.$transaction([
+        db.message.deleteMany({ where: { fileId: file.id } }),
+        db.file.delete({ where: { id: file.id } }),
+      ]);
+
+      // El PDF y su índice también se borran. Si algo falla, el archivo
+      // ya no aparece en la cuenta y solo queda anotado en los registros.
+      const cleanup = await Promise.allSettled([
+        pinecone.index("dash").namespace(file.id).deleteAll(),
+        new UTApi().deleteFiles(file.key),
+      ]);
+      for (const result of cleanup) {
+        if (result.status === "rejected") {
+          console.error("No se pudo limpiar el archivo", result.reason);
+        }
+      }
+
       return file;
     }),
   createStripeSession: privateProcedure.mutation(async ({ ctx }) => {
