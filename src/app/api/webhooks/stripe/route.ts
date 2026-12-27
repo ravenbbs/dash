@@ -5,7 +5,7 @@ import type Stripe from "stripe";
 
 export async function POST(request: Request) {
   const body = await request.text();
-  const signature = headers().get("Stripe-Signature") ?? "";
+  const signature = (await headers()).get("Stripe-Signature") ?? "";
 
   let event: Stripe.Event;
 
@@ -56,7 +56,9 @@ export async function POST(request: Request) {
       session.subscription as string
     );
 
-    await db.user.update({
+    // En el primer pago este aviso puede llegar antes que "checkout.session.completed",
+    // cuando la suscripción aún no está guardada: updateMany no falla si no la encuentra
+    await db.user.updateMany({
       where: {
         stripeSubscriptionId: subscription.id,
       },

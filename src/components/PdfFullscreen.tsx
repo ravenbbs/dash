@@ -6,6 +6,7 @@ import SimpleBar from "simplebar-react";
 import { Document, Page } from "react-pdf";
 import { useToast } from "./ui/use-toast";
 import { useResizeDetector } from "react-resize-detector";
+import { PDF_OPTIONS } from "@/config/pdf";
 
 interface PdfFullProps {
   fileUrl: string | undefined;
@@ -29,7 +30,7 @@ const PdfFullscreen = ({ fileUrl }: PdfFullProps) => {
       }}
     >
       <DialogTrigger onClick={() => setIsOpen(true)} asChild>
-        <Button className="gap-1.5" variant={"ghost"} aria-label="fullscreen">
+        <Button className="gap-1.5" variant={"ghost"} aria-label="Pantalla completa">
           <Expand className="h-4 w-4" />
         </Button>
       </DialogTrigger>
@@ -45,12 +46,13 @@ const PdfFullscreen = ({ fileUrl }: PdfFullProps) => {
               onLoadError={() => {
                 toast({
                   title: "Error al cargar PDF",
-                  description: "Por favor intenta mas tarde",
+                  description: "Por favor inténtalo más tarde",
                   variant: "destructive",
                 });
               }}
               onLoadSuccess={({ numPages }) => setNumPages(numPages)}
               file={fileUrl}
+              options={PDF_OPTIONS}
               className="max-h-full"
             >
               {new Array(numPages).fill(0).map((_, i) => (

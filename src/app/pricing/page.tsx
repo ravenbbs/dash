@@ -176,7 +176,7 @@ const Page = async () => {
                           variant: 'secondary'
                         })}
                       >
-                        {user ? "Actualizar plan" : "Iniciar sesión"}
+                        {user ? "Ir a mis PDF" : "Iniciar sesión"}
                         <ArrowRight className="h-5 w-5 ml-1.5" />
                       </Link>
                     ) : user ? (
@@ -188,7 +188,7 @@ const Page = async () => {
                           className: "w-full",
                         })}
                       >
-                        {user ? "Actualizar plan" : "Iniciar sesión"}
+                        Iniciar sesión
                         <ArrowRight className="h-5 w-5 ml-1.5" />
                       </Link>
                     )}

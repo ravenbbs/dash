@@ -68,8 +68,8 @@ const BillingForm = ({ subscriptionPlan }: BillingFormProps) => {
             {subscriptionPlan.isSubscribed ? (
               <p className="rounded-full text-xs font-medium">
                 {subscriptionPlan.isCanceled
-                  ? "Tu plan se cancelara el "
-                  : "Tu plan se renovara el "}
+                  ? "Tu plan se cancelará el "
+                  : "Tu plan se renovará el "}
                 {format(subscriptionPlan.stripeCurrentPeriodEnd!, "dd.MM.yyyy")}
               </p>
             ) : null}
