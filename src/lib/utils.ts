@@ -52,7 +52,6 @@ export function constructMetadata({
       creator: "@ravenbbs"
     },
     metadataBase: new URL('https://dash-sass.vercel.app'),
-    themeColor: '#FFF',
     ...(noIndex && {
       robots: {
         index: false,
