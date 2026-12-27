@@ -2,6 +2,9 @@
   "name": "dash",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -11,7 +14,7 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^3.3.4",
-    "@kinde-oss/kinde-auth-nextjs": "^2.1.13",
+    "@kinde-oss/kinde-auth-nextjs": "^2.13.3",
     "@langchain/openai": "^0.0.15",
     "@langchain/pinecone": "^0.0.3",
     "@mantine/hooks": "^7.6.1",
@@ -37,10 +40,9 @@
     "date-fns": "^3.3.1",
     "langchain": "^0.1.23",
     "lucide-react": "^0.334.0",
-    "next": "13.5.2",
+    "next": "15.5.31",
     "openai": "^4.28.4",
     "pdf-parse": "^1.1.1",
-    "pinecone-client": "^2.0.0",
     "react": "^18",
     "react-dom": "^18",
     "react-dropzone": "^14.2.3",
@@ -63,14 +65,13 @@
     "@types/react-dom": "^18",
     "autoprefixer": "^10.0.1",
     "eslint": "^8",
-    "eslint-config-next": "14.1.0",
+    "eslint-config-next": "15.5.31",
     "postcss": "^8",
     "prisma": "^5.10.1",
     "tailwindcss": "^3.3.0",
     "typescript": "^5"
   },
-  "description": "This is a [Next.js](https://nextjs.org/) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).",
-  "main": "postcss.config.js",
+  "description": "Chatea con tus PDF: sube un documento y hazle preguntas.",
   "author": "Julio Condor",
   "license": "ISC"
 }
