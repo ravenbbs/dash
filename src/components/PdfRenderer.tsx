@@ -30,7 +30,11 @@ import {
 } from "./ui/dropdown-menu";
 import PdfFullscreen from "./PdfFullscreen";
 
-pdfjs.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjs.version}/pdf.worker.js`;
+// Servido desde la propia web, sin depender de un CDN ajeno
+pdfjs.GlobalWorkerOptions.workerSrc = new URL(
+  "pdfjs-dist/build/pdf.worker.min.mjs",
+  import.meta.url
+).toString();
 
 interface PdfRendererProps {
   url: string | undefined;

@@ -53,6 +53,11 @@ const Message = forwardRef<HTMLDivElement, MessageProps>(
           >
             {typeof message.text === "string" ? (
               <ReactMarkdown
+                // Un PDF malicioso podría colar en la respuesta una imagen que envíe la conversación a otra web
+                disallowedElements={["img"]}
+                components={{
+                  a: ({ node, ...props }) => <a {...props} target="_blank" rel="noopener noreferrer nofollow" />,
+                }}
                 className={cn("prose", {
                   "text-zinc-50": message.isUserMessage,
                 })}

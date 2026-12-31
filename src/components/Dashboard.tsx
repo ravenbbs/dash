@@ -8,7 +8,8 @@ import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { Button } from "./ui/button";
 import { useState } from "react";
-import { getUserSubscriptionPlan } from "@/lib/stripe";
+import { useToast } from "./ui/use-toast";
+import type { getUserSubscriptionPlan } from "@/lib/stripe";
 
 interface PageProps {
   subscriptionPlan: Awaited<ReturnType<typeof getUserSubscriptionPlan>>
@@ -19,6 +20,7 @@ const Dashboard = ({subscriptionPlan}: PageProps) => {
     string | null
   >(null);
 
+  const { toast } = useToast();
   const utils = trpc.useContext();
   const { data: files, isLoading } = trpc.getUserFiles.useQuery();
 
@@ -26,6 +28,8 @@ const Dashboard = ({subscriptionPlan}: PageProps) => {
     onSuccess: () => {
       utils.getUserFiles.invalidate();
     },
+    onError: () =>
+      toast({ title: "No se pudo borrar", description: "Inténtalo de nuevo.", variant: "destructive" }),
     onMutate({ id }) {
       setCurrentlyDeletingFile(id);
     },

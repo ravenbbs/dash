@@ -4,10 +4,15 @@ import { TRPCError } from "@trpc/server";
 import { db } from "@/db";
 import { z } from "zod";
 import { INFINITE_QUERY_LIMIT } from "@/config/infinite-query";
-import { getUserSubscriptionPlan, stripe } from "@/lib/stripe";
-import { PLANS } from "@/config/stripe";
-import { pinecone } from "@/lib/pinecone";
+import { getUserSubscriptionPlan, premiumPriceId, stripe } from "@/lib/stripe";
+import { deleteChunks } from "@/lib/pinecone";
+import { DELETED, visible } from "@/lib/usage";
 import { UTApi } from "uploadthing/server";
+
+/** Un PDF que lleva más que esto procesándose se quedó a medias. */
+const STUCK = 3 * 60_000;
+const siteUrl =
+  process.env.NODE_ENV === "production" ? "https://dash-sass.vercel.app" : `http://localhost:${process.env.PORT ?? 3000}`;
 
 export const appRouter = router({
   authCallback: publicProcedure.query(async () => {
@@ -42,6 +47,7 @@ export const appRouter = router({
     return await db.file.findMany({
       where: {
         userId,
+        ...visible,
       },
       orderBy: {
         createdAt: "desc",
@@ -62,6 +68,11 @@ export const appRouter = router({
       });
 
       if (!file) return { status: "PENDING" as const };
+
+      if (file.uploadStatus === "PROCESSING" && file.updatedAt.getTime() < Date.now() - STUCK) {
+        await db.file.update({ where: { id: file.id }, data: { uploadStatus: "FAILED" } });
+        return { status: "FAILED" as const };
+      }
 
       return { status: file.uploadStatus };
     }),
@@ -90,19 +101,20 @@ export const appRouter = router({
         where: {
           id: input.id,
           userId,
+          ...visible,
         },
       });
 
       if (!file) throw new TRPCError({ code: "NOT_FOUND" });
       await db.$transaction([
         db.message.deleteMany({ where: { fileId: file.id } }),
-        db.file.delete({ where: { id: file.id } }),
+        db.file.update({ where: { id: file.id }, data: DELETED }),
       ]);
 
       // El PDF y su índice también se borran. Si algo falla, el archivo
       // ya no aparece en la cuenta y solo queda anotado en los registros.
       const cleanup = await Promise.allSettled([
-        pinecone.index("dash").namespace(file.id).deleteAll(),
+        deleteChunks(file.id),
         new UTApi().deleteFiles(file.key),
       ]);
       for (const result of cleanup) {
@@ -115,49 +127,46 @@ export const appRouter = router({
     }),
   createStripeSession: privateProcedure.mutation(async ({ ctx }) => {
     const { userId } = ctx;
+    const billingUrl = `${siteUrl}/dashboard/billing`;
 
-    const billingUrl = "https://dash-sass.vercel.app/dashboard/billing";
-
-    if (!userId) throw new TRPCError({ code: "UNAUTHORIZED" });
-
-    const dbUser = await db.user.findFirst({
-      where: {
-        id: userId,
-      },
-    });
-
+    const dbUser = await db.user.findUnique({ where: { id: userId } });
     if (!dbUser) throw new TRPCError({ code: "UNAUTHORIZED" });
 
-    const subscriptionPlan = await getUserSubscriptionPlan();
+    const plan = await getUserSubscriptionPlan();
 
-    if (subscriptionPlan.isSubscribed && dbUser.stripeCustomerId) {
-      const stripeSession = await stripe.billingPortal.sessions.create({
-        customer: dbUser.stripeCustomerId,
-        return_url: billingUrl,
+    try {
+      if (plan.isSubscribed && dbUser.stripeCustomerId) {
+        const portal = await stripe.billingPortal.sessions.create({
+          customer: dbUser.stripeCustomerId,
+          return_url: billingUrl,
+        });
+        return { url: portal.url };
+      }
+
+      const price = premiumPriceId();
+      if (!price) throw new Error("falta el precio de producción en src/config/stripe.ts");
+
+      const checkout = await stripe.checkout.sessions.create({
+        mode: "subscription",
+        // Solo tarjeta: PayPal hay que activarlo antes en Stripe y, si no lo está, el pago no se abre
+        payment_method_types: ["card"],
+        line_items: [{ price, quantity: 1 }],
+        customer_email: dbUser.email,
+        success_url: `${billingUrl}?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${siteUrl}/pricing`,
+        metadata: { userId },
+        // También en la suscripción, para reconocer a la persona en cada renovación
+        subscription_data: { metadata: { userId } },
       });
-
-      return { url: stripeSession.url };
+      return { url: checkout.url };
+    } catch (error) {
+      // El detalle va a los registros; a la persona, un mensaje que le sirva
+      console.error("Stripe no pudo abrir el pago", error);
+      throw new TRPCError({
+        code: "INTERNAL_SERVER_ERROR",
+        message: "No pudimos abrir la página de pago. Inténtalo más tarde.",
+      });
     }
-
-    const stripeSession = await stripe.checkout.sessions.create({
-      success_url: billingUrl,
-      cancel_url: billingUrl,
-      payment_method_types: ["card", "paypal"],
-      mode: "subscription",
-      billing_address_collection: "auto",
-      line_items: [
-        {
-          price: PLANS.find((plan) => plan.name === "Premium")?.price.priceIds
-            .test,
-          quantity: 1,
-        },
-      ],
-      metadata: {
-        userId: userId,
-      },
-    });
-
-    return { url: stripeSession.url };
   }),
   getFileMessages: privateProcedure
     .input(
