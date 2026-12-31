@@ -1,6 +1,7 @@
 import ChatWrapper from "@/components/chat/ChatWrapper";
 import PdfRenderer from "@/components/PdfRenderer";
 import { db } from "@/db";
+import { visible } from "@/lib/usage";
 import { getKindeServerSession } from "@kinde-oss/kinde-auth-nextjs/server";
 import { notFound, redirect } from "next/navigation";
 
@@ -23,6 +24,7 @@ const Page = async ({ params }: PageProps) => {
     where: {
       id: fileid,
       userId: user.id,
+      ...visible,
     },
   });
 
@@ -34,7 +36,13 @@ const Page = async ({ params }: PageProps) => {
         {/* left side */}
         <div className="flex-1 xl:flex">
           <div className="px-4 py-6 sm:px-6 lg:px-8 xl:flex-1 xl:px-6">
-            <PdfRenderer url={file.url} />
+            {file.uploadStatus === "FAILED" ? (
+              <p className="rounded-md bg-white p-6 text-center text-sm text-zinc-500 shadow">
+                Este PDF no se pudo preparar y ya no está guardado.
+              </p>
+            ) : (
+              <PdfRenderer url={file.url} />
+            )}
           </div>
         </div>
         <div className="shrink-0 flex-[0.75] border-t border-gray-200 lg:w-96 lg:border-l lg:border-t-0">

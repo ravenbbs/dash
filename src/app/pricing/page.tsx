@@ -7,69 +7,39 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { PLANS } from "@/config/stripe";
+import { FREE, PREMIUM, type Plan } from "@/config/stripe";
+import TestModeNote from "@/components/TestModeNote";
+import { isTestMode } from "@/lib/stripe";
 import { cn } from "@/lib/utils";
 import { getKindeServerSession } from "@kinde-oss/kinde-auth-nextjs/server";
-import { ArrowRight, Check, HelpCircle, Minus } from "lucide-react";
+import { ArrowRight, Check, HelpCircle } from "lucide-react";
 import Link from "next/link";
 
 const Page = async () => {
   const { getUser } = getKindeServerSession();
   const user = await getUser();
 
+  const features = (plan: Plan) => [
+    {
+      text: `${plan.pagesPerPdf} páginas por PDF`,
+      footnote: "La cantidad máxima de páginas por archivo PDF.",
+    },
+    {
+      text: `${plan.maxFileSizeMB} MB por archivo`,
+      footnote: "El tamaño máximo de un único archivo PDF.",
+    },
+    {
+      text: `${plan.messagesPerDay} preguntas al día`,
+    },
+    {
+      text: `Consulta ${plan.contextChunks} fragmentos por pregunta`,
+      footnote: "Con más fragmentos, el asistente responde mejor cuando la información está repartida por el documento.",
+    },
+  ];
+
   const pricingItems = [
-    {
-      plan: "Gratuito",
-      tagline: "Para proyectos pequeños o usuarios primerizos.",
-      quota: 10,
-      features: [
-        {
-          text: "5 páginas por PDF",
-          footnote: "La cantidad máxima de páginas por archivo PDF.",
-        },
-        {
-          text: "4MB limite de tamaño",
-          footnote: "El tamaño máximo de un único archivo PDF.",
-        },
-        {
-          text: "Interfaz optimizada para dispositivos móviles",
-        },
-        {
-          text: "Respuestas de mayor calidad",
-          footnote: "Algoritmo mejorado para producir mejores respuestas.",
-          negative: true,
-        },
-        {
-          text: "Soporte prioritario",
-          negative: true,
-        },
-      ],
-    },
-    {
-      plan: "Premium",
-      tagline: "Para proyectos más grandes con mayores necesidades.",
-      quota: PLANS.find((p) => p.slug === "premium")!.quota,
-      features: [
-        {
-          text: "25 páginas por PDF",
-          footnote: "La cantidad máxima de páginas por archivo PDF.",
-        },
-        {
-          text: "16MB limite de tamaño",
-          footnote: "El tamaño máximo de un único archivo PDF.",
-        },
-        {
-          text: "Interfaz optimizada para dispositivos móviles",
-        },
-        {
-          text: "Respuestas de mayor calidad",
-          footnote: "Algoritmo mejorado para producir mejores respuestas.",
-        },
-        {
-          text: "Soporte prioritario",
-        },
-      ],
-    },
+    { ...FREE, tagline: "Para proyectos pequeños o usuarios primerizos.", features: features(FREE) },
+    { ...PREMIUM, tagline: "Para proyectos más grandes con mayores necesidades.", features: features(PREMIUM) },
   ];
 
   return (
@@ -82,12 +52,10 @@ const Page = async () => {
             nuestro servicio.
           </p>
         </div>
+        {isTestMode() ? <TestModeNote className="mx-auto max-w-lg" /> : null}
         <div className="pt-12 grid grid-cols-1 gap-10 lg:grid-cols-2">
           <TooltipProvider>
-            {pricingItems.map(({ plan, tagline, quota, features }) => {
-              const price =
-                PLANS.find((p) => p.slug === plan.toLocaleLowerCase())?.price
-                  .amount || 0;
+            {pricingItems.map(({ name: plan, tagline, quota, features, price }) => {
               return (
                 <div
                   key={plan}
@@ -108,7 +76,7 @@ const Page = async () => {
                     </h3>
                     <p className="text-gray-500">{tagline}</p>
                     <p className="my-5 font-display text-6xl font-semibold">
-                      ${price}
+                      ${price.amount}
                     </p>
                     <p className="text-gray-500">Mensual</p>
                   </div>
@@ -127,24 +95,14 @@ const Page = async () => {
                   </div>
 
                   <ul className="my-10 space-y-5 px-8">
-                    {features.map(({ text, footnote, negative }) => (
+                    {features.map(({ text, footnote }) => (
                       <li key={text} className="flex space-x-5">
                         <div className="flex-shrink-0">
-                          {negative ? (
-                            <Minus className="h-6 w-6 text-gray-500" />
-                          ) : (
-                            <Check className="h-6 w-6 text-blue-500" />
-                          )}
+                          <Check className="h-6 w-6 text-blue-500" />
                         </div>
                         {footnote ? (
                           <div className="flex items-center space-x-1">
-                            <p
-                              className={cn("text-gray", {
-                                "text-gray-600": negative,
-                              })}
-                            >
-                              {text}
-                            </p>
+                            <p>{text}</p>
                             <Tooltip delayDuration={300}>
                               <TooltipTrigger className="cursor-default ml-1.5">
                                 <HelpCircle className="h-5 w-5 text-zinc-500" />
@@ -155,13 +113,7 @@ const Page = async () => {
                             </Tooltip>
                           </div>
                         ) : (
-                          <p
-                            className={cn("text-gray", {
-                              "text-gray-600": negative,
-                            })}
-                          >
-                            {text}
-                          </p>
+                          <p>{text}</p>
                         )}
                       </li>
                     ))}

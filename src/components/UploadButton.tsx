@@ -10,6 +10,7 @@ import { useUploadThing } from "@/lib/uploadthing";
 import { useToast } from "./ui/use-toast";
 import { trpc } from "@/app/_trpc/client";
 import { useRouter } from "next/navigation";
+import { planFor } from "@/config/stripe";
 
 const UploadDropzone = ({ isSubscribed }: { isSubscribed: boolean }) => {
   const router = useRouter();
@@ -19,16 +20,29 @@ const UploadDropzone = ({ isSubscribed }: { isSubscribed: boolean }) => {
   const [bgColor, setBgColor] = useState<string>("");
   const { toast } = useToast();
 
+  const { maxFileSizeMB, pagesPerPdf } = planFor(isSubscribed);
+
+  const fail = (description = "Por favor intenta de nuevo") => {
+    setBgColor("bg-red-500");
+    setUploadProgress(100);
+    setIsUpload(false);
+    toast({ title: "No se pudo subir el PDF", description, variant: "destructive" });
+  };
+
   const { startUpload } = useUploadThing(
-    isSubscribed ? "premiumPlanUploader" : "freePlanUploader"
+    isSubscribed ? "premiumPlanUploader" : "freePlanUploader",
+    // El servidor explica por qué: límite del plan, sesión caducada…
+    { onUploadError: (error) => fail(error.message) }
   );
 
   const { mutate: startPolling } = trpc.getFile.useMutation({
     onSuccess: (file) => {
       router.push(`/dashboard/${file.id}`);
     },
-    retry: true,
-    retryDelay: 500,
+    // El aviso de Uploadthing puede tardar, pero no se pregunta para siempre
+    retry: 40,
+    retryDelay: 1000,
+    onError: () => fail("El archivo subió, pero no llegó a tu cuenta. Inténtalo de nuevo."),
   });
 
   const startSimulatedProgress = () => {
@@ -49,41 +63,32 @@ const UploadDropzone = ({ isSubscribed }: { isSubscribed: boolean }) => {
     <Dropzone
       preventDropOnDocument
       multiple={false}
-      onDrop={async (acceptedFile) => {
+      accept={{ "application/pdf": [".pdf"] }}
+      maxSize={maxFileSizeMB * 1024 * 1024}
+      disabled={isUploading}
+      onDropRejected={([rejection]) => {
+        const code = rejection?.errors[0]?.code;
+        toast({
+          title: "Ese archivo no se puede subir",
+          description:
+            code === "file-too-large"
+              ? `Pesa más de ${maxFileSizeMB} MB, el máximo de tu plan.`
+              : code === "too-many-files"
+                ? "Sube los PDF de uno en uno."
+                : "Solo se admiten archivos PDF.",
+          variant: "destructive",
+        });
+      }}
+      onDropAccepted={async (acceptedFiles) => {
         setIsUploading(true);
-
         const progressInterval = startSimulatedProgress();
-
-        const res = await startUpload(acceptedFile);
-
-        if (!res) {
-          setBgColor("bg-red-500");
-          clearInterval(progressInterval);
-          setUploadProgress(100);
-          return toast({
-            title: "Ocurrió un error",
-            description: "Por favor intenta de nuevo",
-            variant: "destructive",
-          });
-        }
-
-        const [fileResponse] = res;
-
-        const key = fileResponse?.key;
-
-        if (!key) {
-          setBgColor("bg-red-500");
-          clearInterval(progressInterval);
-          setUploadProgress(100);
-          return toast({
-            title: "Ocurrió un error",
-            description: "Por favor intenta de nuevo",
-            variant: "destructive",
-          });
-        }
-
-        setBgColor(res ? "bg-green-500" : "bg-red-500");
+        const key = (await startUpload(acceptedFiles).catch(() => fail()))?.[0]?.key;
         clearInterval(progressInterval);
+        setIsUploading(false);
+        // Si no hay clave, onUploadError ya ha avisado
+        if (!key) return;
+
+        setBgColor("bg-green-500");
         setUploadProgress(100);
         setIsUpload(true);
         startPolling({ key });
@@ -108,7 +113,10 @@ const UploadDropzone = ({ isSubscribed }: { isSubscribed: boolean }) => {
                   o arrastra y suelta
                 </p>
                 <p className="text-xs text-zinc-500">
-                  PDF hasta ({isSubscribed ? "16" : "4"}MB)
+                  PDF de hasta {maxFileSizeMB} MB y {pagesPerPdf} páginas
+                </p>
+                <p className="mt-1 text-xs text-zinc-500">
+                  Es una demostración: no subas documentos confidenciales
                 </p>
               </div>
               {acceptedFiles && acceptedFiles[0] ? (
@@ -121,7 +129,7 @@ const UploadDropzone = ({ isSubscribed }: { isSubscribed: boolean }) => {
                   </div>
                 </div>
               ) : null}
-              {isUploading ? (
+              {isUploading || uploadProgress > 0 ? (
                 <div className="w-full mt-4 max-w-xs mx-auto">
                   <Progress
                     indicatorColor={uploadProgress === 100 ? bgColor : ""}
@@ -146,8 +154,7 @@ const UploadDropzone = ({ isSubscribed }: { isSubscribed: boolean }) => {
 
               <input
                 {...getInputProps()}
-                accept="application/pdf"
-                aria-label="input dropzone"
+                aria-label="Elegir un PDF"
               />
             </label>
           </div>

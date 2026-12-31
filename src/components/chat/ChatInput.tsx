@@ -3,6 +3,7 @@ import { Button } from "../ui/button";
 import { Textarea } from "../ui/textarea";
 import { useContext, useRef } from "react";
 import { ChatContext } from "./ChatContext";
+import { MAX_MESSAGE } from "@/lib/validators/SendMessageValidator";
 
 interface ChatInputProps {
   isDisabled?: boolean;
@@ -25,6 +26,8 @@ const ChatInput = ({ isDisabled }: ChatInputProps) => {
               maxRows={3}
               ref={textareaRef}
               autoFocus
+              maxLength={MAX_MESSAGE}
+              disabled={isDisabled}
               onChange={handleInputChange}
               value={message}
               onKeyDown={(e) => {
