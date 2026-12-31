@@ -43,7 +43,7 @@ export const ChatContextProvider = ({ fileId, children }: Props) => {
       });
 
       if (!response.ok) {
-        throw new Error("Failed to send message");
+        throw new Error(await response.text().catch(() => ""));
       }
 
       return response.body;
@@ -179,7 +179,7 @@ export const ChatContextProvider = ({ fileId, children }: Props) => {
       }
     },
 
-    onError: (_, __, context) => {
+    onError: (error: Error, _, context) => {
       setMessage(backupMessage.current);
       utils.getFileMessages.setInfiniteData(
         { fileId, limit: INFINITE_QUERY_LIMIT },
@@ -187,7 +187,7 @@ export const ChatContextProvider = ({ fileId, children }: Props) => {
       );
       toast({
         title: "No se pudo enviar el mensaje",
-        description: "Lo dejamos escrito para que lo intentes de nuevo.",
+        description: error.message || "Lo dejamos escrito para que lo intentes de nuevo.",
         variant: "destructive",
       });
     },

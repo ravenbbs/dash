@@ -6,9 +6,7 @@ import { ChevronLeft, Crown, Loader2, XCircle } from "lucide-react";
 import Link from "next/link";
 import { buttonVariants } from "../ui/button";
 import { ChatContextProvider } from "./ChatContext";
-import { PLANS } from "@/config/stripe";
-
-const FREE_PAGES = PLANS.find((plan) => plan.slug === "free")!.pagesPerPdf;
+import { FREE } from "@/config/stripe";
 
 interface ChatWrapperProps {
   fileId: string;
@@ -21,7 +19,7 @@ const ChatWrapper = ({ fileId }: ChatWrapperProps) => {
     },
     {
       refetchInterval: (data) =>
-        data?.status === "SUCCESS" || data?.status === "FAILED" ? false : 500,
+        data?.status === "SUCCESS" || data?.status === "FAILED" ? false : 1500,
     }
   );
 
@@ -64,9 +62,10 @@ const ChatWrapper = ({ fileId }: ChatWrapperProps) => {
             <h3 className="font-semibold text-xl">
               No pudimos preparar tu PDF
             </h3>
-            <p className="text-zinc-500 text-sm">
-              Puede que tenga más páginas de las que permite tu plan. El plan
-              gratuito admite {FREE_PAGES} páginas por PDF.
+            <p className="text-zinc-500 text-sm max-w-sm text-center">
+              Puede que tenga más páginas de las que permite tu plan (el
+              gratuito admite {FREE.pagesPerPdf}), que esté escaneado y no
+              contenga texto, o que esté dañado o protegido con contraseña.
             </p>
             <div className="gap-6 flex">
               <Link
